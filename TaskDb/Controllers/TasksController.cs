@@ -51,6 +51,7 @@ public class TasksController : ControllerBase {
             Priority = dto.Priority,
             IsCompleted = false,
             CreatedAt = DateTime.UtcNow,
+            DueDate = dto.DueDate
         };
 
         _db.Tasks.Add(task);
@@ -69,6 +70,7 @@ public class TasksController : ControllerBase {
         task.Description = dto.Description?.Trim() ?? string.Empty;
         task.IsCompleted = dto.IsCompleted;
         task.Priority = dto.Priority;
+        task.DueDate = dto.DueDate;
         await _db.SaveChangesAsync();
         return Ok(task);
     }
@@ -92,11 +94,11 @@ public class TasksController : ControllerBase {
         return NoContent();
     }
 
-[HttpGet("search")]
+    [HttpGet("search")]
     public async Task<ActionResult<IEnumerable<TaskItem>>> Search(
-    [FromQuery] string? query = null,
-    [FromQuery] string? priority = null,
-    [FromQuery] bool? completed = null) {
+        [FromQuery] string? query = null,
+        [FromQuery] string? priority = null,
+        [FromQuery] bool? completed = null) {
         var q = _db.Tasks.AsQueryable();
         if (!string.IsNullOrWhiteSpace(query))
             q = q.Where(t =>
@@ -156,5 +158,16 @@ public class TasksController : ControllerBase {
             HasNext = page < totalPages,
             Items = tasks
         });
+    }
+    [HttpGet("overdue")]
+    public async Task<ActionResult<IEnumerable<TaskItem>>> GetOverdue() {
+        var now = DateTime.UtcNow;
+        var overdue = await _db.Tasks
+            .Where(t => t.DueDate != null
+                && t.DueDate < now
+                && !t.IsCompleted)
+            .OrderBy(t => t.DueDate)
+            .ToListAsync();
+        return Ok(overdue);
     }
 }      
